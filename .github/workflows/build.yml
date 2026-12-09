@@ -29,14 +29,21 @@ jobs:
           done
           cd openwrt
 
-      - name: 预编译脚本（添加Passwall2 feeds）
+      - name: 预编译脚本（添加Passwall2 feeds，带重试）
         run: |
           cd openwrt
           echo 'src-git passwall_packages https://github.com/xiaorouji/openwrt-passwall-packages.git;main' >> feeds.conf.default
           echo 'src-git passwall2 https://github.com/xiaorouji/openwrt-passwall2.git;main' >> feeds.conf.default
-          ./scripts/feeds clean
-          ./scripts/feeds update -a
+          
+          # feeds update 重试3次
+          for i in {1..3}; do
+            ./scripts/feeds update passwall_packages passwall2 && break
+            echo "feeds update失败，等待40s重试 $i"
+            sleep 40
+          done
+          
           ./scripts/feeds install -a
+
 
       - name: 导入设备配置 .config
         run: |
