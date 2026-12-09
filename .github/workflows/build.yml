@@ -29,18 +29,30 @@ jobs:
           done
           cd openwrt
 
-      - name: 预编译脚本（直接clone passwall到package，避开feeds拉取失败）
+      - name: 预编译脚本（clone passwall，带重试，git协议）
         run: |
           cd openwrt
           ./scripts/feeds clean
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           
+          # clone passwall-packages 重试3次
           rm -rf package/openwrt-passwall-packages
-          git clone --depth 1 https://github.com/xiaorouji/openwrt-passwall-packages.git package/openwrt-passwall-packages
+          for i in {1..3}; do
+            git clone --depth 1 git://github.com/xiaorouji/openwrt-passwall-packages.git package/openwrt-passwall-packages && break
+            echo "passwall-packages克隆失败，40s后重试 $i"
+            sleep 40
+            rm -rf package/openwrt-passwall-packages
+          done
           
+          # clone passwall2 重试3次
           rm -rf package/openwrt-passwall2
-          git clone --depth 1 https://github.com/xiaorouji/openwrt-passwall2.git package/openwrt-passwall2
+          for i in {1..3}; do
+            git clone --depth 1 git://github.com/xiaorouji/openwrt-passwall2.git package/openwrt-passwall2 && break
+            echo "passwall2克隆失败，40s后重试 $i"
+            sleep 40
+            rm -rf package/openwrt-passwall2
+          done
 
       - name: 导入配置并展开defconfig（修复terminal报错，不调用menuconfig）
         run: |
