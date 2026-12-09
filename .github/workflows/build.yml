@@ -1,0 +1,59 @@
+name: Build ImmortalWrt TR3000
+on:
+  workflow_dispatch:
+    inputs:
+      ssh:
+        description: 'SSH调试(true/false)'
+        required: false
+        default: 'false'
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - name: 检出仓库配置
+        uses: actions/checkout@v4
+
+      - name: 安装编译依赖
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential libncurses5-dev zlib1g-dev gawk git gettext libssl-dev xsltproc wget unzip python3 python3-pip file rsync ccache
+
+      - name: 拉取 ImmortalWrt 25.12 最新源码
+        run: |
+          git clone --depth 1 --branch 25.12 https://github.com/immortalwrt/immortalwrt.git openwrt
+          cd openwrt
+
+      - name: 预编译脚本（添加Passwall2 feeds）
+        run: |
+          cd openwrt
+          echo 'src-git passwall_packages https://github.com/xiaorouji/openwrt-passwall-packages.git;main' >> feeds.conf.default
+          echo 'src-git passwall2 https://github.com/xiaorouji/openwrt-passwall2.git;main' >> feeds.conf.default
+          ./scripts/feeds clean
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: 导入设备配置 .config
+        run: |
+          cp ${{ github.workspace }}/configs/.config openwrt/.config
+
+      - name: 预下载源码包
+        run: |
+          cd openwrt
+          make download -j$(nproc)
+
+      - name: 开启SSH调试（可选）
+        if: github.event.inputs.ssh == 'true'
+        uses: mxschmitt/action-tmate@v3
+
+      - name: 开始编译固件
+        run: |
+          cd openwrt
+          make -j$(nproc) V=s
+
+      - name: 打包固件产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: TR3000-ImmortalWrt-25.12-Firmware
+          path: openwrt/bin/targets/mediatek/filogic/*.tar
+          retention-days: 90
