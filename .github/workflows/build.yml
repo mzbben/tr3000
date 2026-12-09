@@ -19,9 +19,14 @@ jobs:
           sudo apt update
           sudo apt install -y build-essential libncurses5-dev zlib1g-dev gawk git gettext libssl-dev xsltproc wget unzip python3 python3-pip file rsync ccache
 
-      - name: 拉取 ImmortalWrt 25.12 最新源码
+      - name: 拉取 ImmortalWrt 24.10 源码（重试3次）
         run: |
-          git clone --depth 1 --branch 25.12 https://github.com/immortalwrt/immortalwrt.git openwrt
+          for i in {1..3}; do
+            git clone --depth 1 --branch 24.10 https://github.com/immortalwrt/immortalwrt.git openwrt && break
+            echo "clone失败，30秒后重试 $i"
+            rm -rf openwrt
+            sleep 30
+          done
           cd openwrt
 
       - name: 预编译脚本（添加Passwall2 feeds）
@@ -40,20 +45,20 @@ jobs:
       - name: 预下载源码包
         run: |
           cd openwrt
-          make download -j$(nproc)
+          make download -j1
 
       - name: 开启SSH调试（可选）
         if: github.event.inputs.ssh == 'true'
         uses: mxschmitt/action-tmate@v3
 
-      - name: 开始编译固件
+      - name: 开始编译固件（单线程，防内存溢出137报错）
         run: |
           cd openwrt
-          make -j$(nproc) V=s
+          make -j1 V=s
 
       - name: 打包固件产物
         uses: actions/upload-artifact@v4
         with:
-          name: TR3000-ImmortalWrt-25.12-Firmware
+          name: TR3000-ImmortalWrt-2410-Firmware
           path: openwrt/bin/targets/mediatek/filogic/*.tar
           retention-days: 90
